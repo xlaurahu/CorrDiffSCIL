@@ -44,6 +44,7 @@ MD_PAGES = {
 }
 README_ANCHORS = {
     "gpu-access-deploy-your-own-nim": "deploy.html",
+    "gpu-access-deploy-your-nvidia-nim": "deploy.html",
     "non-gpu-access-hosted-inference": "hosted-inference.html",
 }
 
@@ -260,9 +261,10 @@ def md_page(filename, title, source_text, lead, files):
 
 
 def readme_section(start, end):
+    """README text from the first line starting with `start` up to the line starting with `end`."""
     text = (ROOT / "README.md").read_text(encoding="utf-8")
-    i = text.index(start)
-    j = text.index(end, i) if end else len(text)
+    i = re.search(rf"^{re.escape(start)}", text, re.M).start()
+    j = re.search(rf"^{re.escape(end)}", text[i:], re.M).start() + i if end else len(text)
     return text[i:j]
 
 
@@ -482,7 +484,7 @@ def main():
                   "Kubernetes Deployment and Service for the CorrDiff NIM. Replace <USERNAME> and the namespace before applying.")
     build_home()
     md_page("deploy.html", "Deploy Your Own NIM",
-            readme_section("# GPU Access: Deploy Your Own NIM", "# Non-GPU Access"),
+            readme_section("# GPU Access", "# Non-GPU Access"),
             "Run CorrDiff NIM on your own GPU allocation in the NRP Nautilus cluster.",
             [deployment])
     md_page("cluster-access.html", "Cluster Access",
