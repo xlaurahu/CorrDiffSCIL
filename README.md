@@ -1,17 +1,17 @@
-# Earth-2 Correction Diffusion NIM User Guide
-A guide for generating an AI weather forecast using NVIDIA Earth2Studio CorrDiff NIM 1.0.0
+# Earth-2 Correction Diffusion AI Weather Forecasting Guide 
+A guide for generating an AI weather forecast using NVIDIA Earth2Studio CorrDiff model. 
 
 ![Animated Hurricane Helene Predictions](https://github.com/xlaurahu/CorrDiffSCIL/blob/main/HurricaneHele.gif)
 
 
-This guide covers two paths depending on your access:
+This guide covers two paths depending on users' GPU access:
 
-- **[GPU Access: Deploy Your Own NIM](#gpu-access-deploy-your-own-nim)** — for those with a GPU cluster namespace.
-- **[Non-GPU Access: Hosted Inference](#non-gpu-access-hosted-inference)** — for those without GPU/Kubernetes access.
+- **[GPU Access: Deploy NVIDIA NIM](#gpu-access-deploy-your-own-nim)** — for those with GPU access. 
+- **[Non-GPU Access: Hosted Inference](#non-gpu-access-hosted-inference)** — for those without GPU access.
 
 ---
 
-# GPU Access: Deploy Your Own NIM
+# GPU Access: Deploy Your NVIDIA NIM
 
 :movie_camera: **Watch a video tutorial on CorrDiff Deployment [Here](https://www.youtube.com/watch?v=rKQSJZzlZLo)!**
 
@@ -170,8 +170,8 @@ kubectl delete service corrdiff-nim-service-<YOUR NAME> -n <YOUR LAB NAMESPACE>
 >on an ongoing basis, gaining personal or organizational access is recommended instead — see
 >[GPU Access: Deploy Your Own NIM](#gpu-access-deploy-your-own-nim) above.
 
-**Have limited GPU access and just want to run inference?** You don't need to deploy your own
-NIM. See [HostedInference.md](https://github.com/xlaurahu/CorrDiffSCIL/blob/main/HostedInference.md) to request an already-running CorrDiff endpoint directly from any Python environment. 
+**Have limited GPU access and just want to run inference?** You don't need to deploy a NVIDIA NIM. 
+See [HostedInference.md](https://github.com/xlaurahu/CorrDiffSCIL/blob/main/HostedInference.md) to request an already-running CorrDiff endpoint directly from any Python environment. 
 
 ---
 
