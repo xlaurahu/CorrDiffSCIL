@@ -33,9 +33,15 @@ xcode-select --install
 # If you have homebrew, you can also use 
 brew install git 
 
-# Install on Linux
-apt-get install git
+# Install on Linux (Debian/Ubuntu)
+sudo apt-get install git
 ```
+
+> [!IMPORTANT]
+> **Windows:** after installing git, **close and reopen your terminal** (or Anaconda Prompt).
+> A terminal that was already open won't see `git` until it's restarted. Run `git --version`
+> again to confirm before moving on.
+
 Visit [git](https://git-scm.com/) for more details.
 
 ---
@@ -103,14 +109,35 @@ terminal to use for everything below; it has `conda` on `PATH` automatically.
 git clone https://github.com/xlaurahu/CorrDiffSCIL.git
 cd CorrDiffSCIL
 
-# Activate the environment 
+# Create and activate the environment
 conda env create -f environment.yml
 conda activate corrdiff-hosted-client
 ```
 
 This resolves and installs everything — `pygrib`, `cfgrib`, `eccodes`, and `cartopy` from
 conda-forge, plus `torch` (CPU-only), `earth2studio`, `matplotlib`, `jupyter`, and the rest via
-pip inside that same conda environment. Expect this to take a few minutes the first time.
+pip inside that same conda environment. Versions are pinned to match what macOS/Linux users get
+from `uv sync`. Expect this to take a few minutes the first time.
+
+> [!WARNING]
+> **Running `conda env create` a second time fails** with `CondaValueError: prefix already
+> exists` — e.g. if the first attempt was interrupted or errored partway. Don't create a new
+> environment under a different name; repair the existing one instead:
+>
+> ```powershell
+> conda env update -n corrdiff-hosted-client -f environment.yml --prune
+> ```
+>
+> If that still fails, delete the environment and start over:
+>
+> ```powershell
+> conda deactivate
+> conda env remove -n corrdiff-hosted-client
+> conda env create -f environment.yml
+> ```
+>
+> The same `conda env update ... --prune` command is how you pick up a newer `environment.yml`
+> after a `git pull`.
 
 
 > [!TIP]
@@ -247,17 +274,20 @@ np.save("corrdiff_inputs.npy", input_array)
 ## Step 3 — Send the inference request
 
 ```python
-r = requests.post(
-    f"{BASE_URL}/v1/infer",
-    headers={"accept": "application/x-tar"},
-    data={
-        "samples": 2,   # number of ensemble members
-        "steps": 8,    # diffusion steps
-        "seed": 0,
-    },
-    files={"input_array": ("input_array", open("corrdiff_inputs.npy", "rb"))},
-    timeout=3000,
-)
+# `with` closes the file afterwards; an unclosed handle can lock the file on
+# Windows if you re-run this cell.
+with open("corrdiff_inputs.npy", "rb") as input_file:
+    r = requests.post(
+        f"{BASE_URL}/v1/infer",
+        headers={"accept": "application/x-tar"},
+        data={
+            "samples": 2,   # number of ensemble members
+            "steps": 8,    # diffusion steps
+            "seed": 0,
+        },
+        files={"input_array": ("input_array", input_file)},
+        timeout=3000,
+    )
 if r.status_code != 200:
     raise Exception(r.content)
 
@@ -359,6 +389,11 @@ plt.show()  # displays inline if you're in a notebook; no-op otherwise
   on top of the `LambertConformal` example, some Cartopy/Matplotlib version combos throw partway
   through label placement, which can silently drop the map layer while the colorbar (drawn
   separately) still renders. Either drop `draw_labels=True`, or add gridlines without labels.
+- **`conda env create` fails with `prefix already exists` (Windows)** — the environment is
+  left over from an earlier attempt; run `conda env update -n corrdiff-hosted-client -f
+  environment.yml --prune` instead (see [Windows Setup via conda](#windows-setup-via-conda)).
+- **`git` is not recognized (Windows)** — git was installed after the terminal was opened;
+  close and reopen it.
 - **`uv sync` fails with `eccodeslib ... doesn't have a source distribution or wheel for the
   current platform` (Windows)** — expected, see [Windows Setup via conda](#windows-setup-via-conda).
 - **Jupyter kernel dies with no traceback, specifically on `from earth2studio.data import ...`
