@@ -10,38 +10,44 @@ channels:
 # practical while torch comes from pip and eccodes/pygrib come from conda-forge.
 variables:
   KMP_DUPLICATE_LIB_OK: "TRUE"
+# Versions are pinned to match uv.lock (what macOS/Linux get from `uv sync`), so
+# Windows users get the same tested versions instead of whatever is newest that day.
+# When you update uv.lock (`uv lock --upgrade`), update these pins to match.
+# eccodes (the C library) is left unpinned: pygrib/cfgrib constrain it, and its
+# conda version numbers don't correspond to the Python `eccodes` package in uv.lock.
 dependencies:
   - python=3.12
-  - pygrib
-  - cfgrib
+  - pygrib=2.1.8
+  - cfgrib=0.9.15.1
   - eccodes
-  - cartopy
-  - numpy
-  - scipy
-  - matplotlib
-  - requests
-  - jupyter
+  - cartopy=0.25.0
+  - numpy=2.5.1
+  - scipy=1.18.0
+  - matplotlib=3.11.1
+  - requests=2.34.2
+  - jupyter=1.1.1
   - pip
   - pip:
       - --extra-index-url https://download.pytorch.org/whl/cpu
-      - torch
-      # earth2studio itself, WITHOUT the [data] extra: that extra force-installs
+      - torch==2.13.0
+      # earth2studio itself (0.17.0, the version uv.lock resolves for Python 3.12),
+      # WITHOUT the [data] extra: that extra force-installs
       # cfgrib/eccodes/eccodeslib from PyPI, which have no Windows wheels. conda
       # already provides working equivalents above. The rest of this list is the
       # [data] extra's other dependencies, installed by hand instead.
-      - earth2studio
-      - arraylake
-      - cdsapi
-      - ecmwf-opendata
-      - eumdac
-      - gribberish
+      - earth2studio==0.17.0
+      - arraylake==1.2.0
+      - cdsapi==0.7.7
+      - ecmwf-opendata==0.3.34
+      - eumdac==3.1.1
+      - gribberish==1.6.0
       - httpx==0.28.1
-      - icechunk
-      - intake-esgf
-      - pcodec
-      - planetary-computer
-      - pybufrkit
-      - pyproj
-      - pystac-client
-      - rasterio
-      - rioxarray
+      - icechunk==2.1.2
+      - intake-esgf==2026.6.4
+      - pcodec==1.0.3
+      - planetary-computer==1.0.0
+      - pybufrkit==0.2.25
+      - pyproj==3.7.2
+      - pystac-client==0.9.0
+      - rasterio==1.5.0
+      - rioxarray==0.23.0
