@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting · CorrDiff NIM Guide</title>
+<meta name="description" content="A guide for generating AI weather forecasts with NVIDIA Earth-2 Correction Diffusion (CorrDiff) NIM: deploy it on a GPU cluster or call a hosted endpoint from any Python environment.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pygments.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="26" height="26"><span>CorrDiff NIM Guide</span></a>
+    <a class="gh-link" href="https://github.com/xlaurahu/CorrDiffSCIL" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+  </div>
+  <nav class="tabs" aria-label="Sections"><div class="container tabs-inner"><a href="index.html">Home</a><a href="deploy.html">Deploy NIM</a><a href="cluster-access.html">Cluster Access</a><a href="expose.html">Public Endpoint</a><a href="hosted-inference.html">Hosted Inference</a><a href="case-studies.html">Case Studies</a><a href="troubleshooting.html" aria-current="page">Troubleshooting</a></div></nav>
+</div>
+<main id="main">
+<header class="page-header"><div class="container"><h1>Troubleshooting</h1><p class=lead>Common problems when deploying CorrDiff NIM, and how to fix them.</p></div></header>
+<div class="container docs-layout"><article class="content"><p>If the status of your NIM alternates between <code>ImagePullOff</code>  and <code>ErrImagePull</code>, please use the following command in zsh or bash to find the root of the issue:</p>
+<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>describe<span class="w"> </span>pod<span class="w"> </span>corrdiff-nim-&lt;USERNAME&gt;-&lt;POD<span class="w"> </span>NUMBER&gt;<span class="w"> </span>-n<span class="w"> </span>&lt;NAMESPACE&gt;
+</code></pre></div>
+<p>As a response, you should see the issue in a message starting as follows:</p>
+<div class="highlight"><pre><span></span><code>Events:
+<span class="w">  </span>Type<span class="w">     </span>Reason<span class="w">   </span>Age<span class="w">                </span>From<span class="w">     </span>Message
+<span class="w">  </span>----<span class="w">     </span>------<span class="w">   </span>----<span class="w">               </span>----<span class="w">     </span>-------
+</code></pre></div>
+<p>Identify strings such as <code>Warning, Failed</code> or <code>Failed to pull image</code> and check the message given after; you should be able to see the exact error message during the image pull. Please make sure the version of Corrdiff you are deploying is <code>corrdiff:1.0.0</code> since version 1.1.0 requires additional approval.</p>
+<p>If it is an authentication error, the best thing to do is to delete your previous API key and start a new one. </p>
+<p>To do so, first delete your deployment, then delete your old API Key and generate a new one <a href="https://build.nvidia.com/explore/discover" target="_blank" rel="noopener">HERE</a>. </p>
+<p>In your terminal, paste the following code. Remember to change <NAMESPACE> into your namespace, and replace <YOUR API KEY> with your new key:</p>
+<div class="highlight"><pre><span></span><code><span class="c1">#delete your previous secret </span>
+kubectl<span class="w"> </span>delete<span class="w"> </span>secret<span class="w"> </span>ngc-secret<span class="w"> </span>-n<span class="w"> </span>&lt;NAMESPACE&gt;
+
+<span class="c1">#create a new one using your new key</span>
+kubectl<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>docker-registry<span class="w"> </span>ngc-secret<span class="w"> </span><span class="se">\ </span><span class="w">                                                                   </span>
+<span class="w">  </span>--docker-server<span class="o">=</span>nvcr.io<span class="w"> </span><span class="se">\ </span><span class="w">                      </span>
+<span class="w">  </span>--docker-username<span class="o">=</span><span class="s1">&#39;$oauthtoken&#39;</span><span class="w"> </span><span class="se">\ </span><span class="w">                                                                                  </span>
+<span class="w">  </span>--docker-password<span class="o">=</span>&lt;YOUR<span class="w"> </span>API<span class="w"> </span>KEY&gt;<span class="w"> </span><span class="se">\ </span><span class="w">                                                                             </span>
+<span class="w">  </span>--docker-email<span class="o">=</span>&lt;YOUR<span class="w"> </span>EMAIL&gt;<span class="w"> </span><span class="se">\ </span><span class="w">                                                                                      </span>
+<span class="w">  </span>-n<span class="w"> </span>&lt;NAMESPACE&gt;<span class="w"> </span>
+</code></pre></div>
+<p>Now, replace the api key value in your YAML file, and try restarting the NIM in your terminal again:</p>
+<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>deployment<span class="w"> </span>corrdiff-nim-&lt;USERNAME&gt;<span class="w"> </span>-n<span class="w"> </span>&lt;NAMESPACE&gt;
+</code></pre></div><section class="related"><h2 id="related-files">Related files</h2><div class="file-grid"><a class="file-card" href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/corrdiff-nim-deployment.yaml" target="_blank" rel="noopener"><svg class="folder-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.75A1.75 1.75 0 0 1 4.75 5h4.19c.46 0 .9.18 1.23.51L11.5 6.84c.14.14.33.22.53.22h7.22c.97 0 1.75.78 1.75 1.75v8.44c0 .97-.78 1.75-1.75 1.75H4.75A1.75 1.75 0 0 1 3 17.25V6.75Z"/></svg><span class="file-text"><span class="file-name">corrdiff-nim-deployment.yaml</span><span class="file-desc">Kubernetes Deployment and Service for the CorrDiff NIM. Replace &lt;USERNAME&gt; and the namespace before applying.</span></span><span class="file-cta">View &amp; download on GitHub&nbsp;&rarr;</span></a></div></section></article></div>
+</main>
+<footer class="footer"><div class="container">
+  <p>Earth-2 CorrDiff NIM User Guide · Source and files on <a href="https://github.com/xlaurahu/CorrDiffSCIL" target="_blank" rel="noopener">GitHub</a></p>
+  <p class="muted">CorrDiff, NIM and Earth2Studio are NVIDIA products. This guide documents deploying and calling CorrDiff NIM 1.0.0.</p>
+</div></footer>
+</body>
+</html>

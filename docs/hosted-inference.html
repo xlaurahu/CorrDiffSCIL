@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hosted Inference · CorrDiff NIM Guide</title>
+<meta name="description" content="A guide for generating AI weather forecasts with NVIDIA Earth-2 Correction Diffusion (CorrDiff) NIM: deploy it on a GPU cluster or call a hosted endpoint from any Python environment.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pygments.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="26" height="26"><span>CorrDiff NIM Guide</span></a>
+    <a class="gh-link" href="https://github.com/xlaurahu/CorrDiffSCIL" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+  </div>
+  <nav class="tabs" aria-label="Sections"><div class="container tabs-inner"><a href="index.html">Home</a><a href="deploy.html">Deploy NIM</a><a href="cluster-access.html">Cluster Access</a><a href="expose.html">Public Endpoint</a><a href="hosted-inference.html" aria-current="page">Hosted Inference</a><a href="case-studies.html">Case Studies</a><a href="troubleshooting.html">Troubleshooting</a></div></nav>
+</div>
+<main id="main">
+<header class="page-header"><div class="container"><h1>Hosted Inference</h1><p class=lead>Run CorrDiff inference from any Python environment against an already-running NIM. No GPU, no Kubernetes.</p></div></header>
+<div class="container docs-layout"><article class="content"><p>This guide is for people who want to <strong>run CorrDiff inference without deploying their own NIM</strong>.
+You don't need <code>kubectl</code>, an NGC account, a Kubernetes namespace, or a GPU — the model runs on a
+NIM that is already deployed and hosted publicly. All you need is Python.</p>
+<p>There are three parts: <strong>1)</strong> one-time setup, <strong>2)</strong> send a forecast to the model and get results
+back (Steps 1–4), <strong>3)</strong> plot what you got (Step 5).</p>
+<!-- -->
+
+<div class="callout callout-note"><p class="callout-title">Note</p><p>This endpoint is shared and has no authentication. Please be considerate of usage (keep
+<code>samples</code>/<code>steps</code> reasonable) since it runs on a shared lab GPU that other people are using too.
+It's only reachable while the host has their NIM deployment running — if requests fail to
+connect, it may simply be offline. There is no uptime guarantee.</p>
+</div>
+<h2 id="prerequisite">Prerequisite</h2>
+<p>You need to have <code>git</code> installed on your system.</p>
+<p><strong>Already have it?</strong> Check first, on any OS (Windows PowerShell, macOS, or Linux terminal) —
+if this prints a version number, skip the install below:</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>--version
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="c1"># Install git on Windows OS</span>
+winget<span class="w"> </span>install<span class="w"> </span>--id<span class="w"> </span>Git.Git<span class="w"> </span>-e<span class="w"> </span>--source<span class="w"> </span>winget
+
+<span class="c1"># Install git on MacOS using Apple&#39;s Xcode Command </span>
+xcode-select<span class="w"> </span>--install
+<span class="c1"># If you have homebrew, you can also use </span>
+brew<span class="w"> </span>install<span class="w"> </span>git<span class="w"> </span>
+
+<span class="c1"># Install on Linux (Debian/Ubuntu)</span>
+sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>git
+</code></pre></div>
+<!-- -->
+
+<div class="callout callout-important"><p class="callout-title">Important</p><p><strong>Windows:</strong> after installing git, <strong>close and reopen your terminal</strong> (or Anaconda Prompt).
+A terminal that was already open won't see <code>git</code> until it's restarted. Run <code>git --version</code>
+again to confirm before moving on.</p>
+</div>
+<p>Visit <a href="https://git-scm.com/" target="_blank" rel="noopener">git</a> for more details.</p>
+<hr />
+<h2 id="setup">Setup</h2>
+<h3 id="macoslinux-setup">MacOS/Linux Setup</h3>
+<p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank" rel="noopener">uv</a> installed — that's it, no
+manual <code>pip install</code> of anything.</p>
+<p><strong>Already have it?</strong> Check first — if this prints a version number, skip straight to cloning the
+repo below:</p>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>--version
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="c1"># Install uv </span>
+curl<span class="w"> </span>-LsSf<span class="w"> </span>https://astral.sh/uv/install.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>sh
+<span class="nb">source</span><span class="w"> </span><span class="nv">$HOME</span>/.local/bin/env<span class="w">   </span><span class="c1"># or restart your shell so `uv` is on PATH</span>
+
+<span class="c1"># Clone the repo</span>
+git<span class="w"> </span>clone<span class="w"> </span>https://github.com/xlaurahu/CorrDiffSCIL.git
+<span class="nb">cd</span><span class="w"> </span>CorrDiffSCIL
+
+<span class="c1"># Install locked dependencies</span>
+uv<span class="w"> </span>sync
+</code></pre></div>
+<p><strong>Sanity check</strong> — before writing any code, confirm the endpoint itself is reachable with the
+bundled smoke test (sends a synthetic array, not real weather data, so it's quick):</p>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>test_hosted_endpoint.py<span class="w"> </span>https://corrdiff-laurahu.nrp-nautilus.io
+</code></pre></div>
+<p>If that prints <code>SUCCESS</code>, you're ready for Steps 1–5 below.</p>
+<h3 id="windows-setup-via-conda">Windows Setup (via conda)</h3>
+<p><strong>1. Install Miniconda.</strong> Already have conda (or Anaconda) installed? Check first, from any
+terminal that has it on <code>PATH</code> — if this prints a version number, skip straight to step 2:</p>
+<div class="highlight"><pre><span></span><code><span class="n">conda</span> <span class="p">-</span><span class="n">-version</span>
+</code></pre></div>
+<p>Otherwise, open PowerShell and run:</p>
+<div class="highlight"><pre><span></span><code><span class="n">winget</span> <span class="n">install</span> <span class="n">-e</span> <span class="p">-</span><span class="n">-id</span> <span class="n">Anaconda</span><span class="p">.</span><span class="n">Miniconda3</span>
+</code></pre></div>
+<p>(No winget? Download the installer directly from
+<a href="https://www.anaconda.com/download" target="_blank" rel="noopener">anaconda.com/download</a> — either Miniconda or full Anaconda
+works.) Once installed, open <strong>"Anaconda Prompt (miniconda3)"</strong> from the Start menu — that's the
+terminal to use for everything below; it has <code>conda</code> on <code>PATH</code> automatically.</p>
+<p><strong>2. Clone the repo and create the environment:</strong></p>
+<div class="highlight"><pre><span></span><code><span class="c"># Clone the repo </span>
+<span class="n">git</span> <span class="n">clone</span> <span class="n">https</span><span class="p">://</span><span class="n">github</span><span class="p">.</span><span class="n">com</span><span class="p">/</span><span class="n">xlaurahu</span><span class="p">/</span><span class="n">CorrDiffSCIL</span><span class="p">.</span><span class="n">git</span>
+<span class="nb">cd </span><span class="n">CorrDiffSCIL</span>
+
+<span class="c"># Create and activate the environment</span>
+<span class="n">conda</span> <span class="n">env</span> <span class="n">create</span> <span class="o">-f</span> <span class="n">environment</span><span class="p">.</span><span class="n">yml</span>
+<span class="n">conda</span> <span class="n">activate</span> <span class="n">corrdiff-hosted-client</span>
+</code></pre></div>
+<p>This resolves and installs everything — <code>pygrib</code>, <code>cfgrib</code>, <code>eccodes</code>, and <code>cartopy</code> from
+conda-forge, plus <code>torch</code> (CPU-only), <code>earth2studio</code>, <code>matplotlib</code>, <code>jupyter</code>, and the rest via
+pip inside that same conda environment. Versions are pinned to match what macOS/Linux users get
+from <code>uv sync</code>. Expect this to take a few minutes the first time.</p>
+<!-- -->
+
+<div class="callout callout-warning"><p class="callout-title">Warning</p><p><strong>Running <code>conda env create</code> a second time fails</strong> with <code>CondaValueError: prefix already
+exists</code> — e.g. if the first attempt was interrupted or errored partway. Don't create a new
+environment under a different name; repair the existing one instead:</p>
+<div class="highlight"><pre><span></span><code><span class="n">conda</span> <span class="n">env</span> <span class="n">update</span> <span class="n">-n</span> <span class="n">corrdiff-hosted-client</span> <span class="o">-f</span> <span class="n">environment</span><span class="p">.</span><span class="n">yml</span> <span class="p">-</span><span class="n">-prune</span>
+</code></pre></div>
+<p>If that still fails, delete the environment and start over:</p>
+<div class="highlight"><pre><span></span><code><span class="n">conda</span> <span class="n">deactivate</span>
+<span class="n">conda</span> <span class="n">env</span> <span class="n">remove</span> <span class="n">-n</span> <span class="n">corrdiff-hosted-client</span>
+<span class="n">conda</span> <span class="n">env</span> <span class="n">create</span> <span class="o">-f</span> <span class="n">environment</span><span class="p">.</span><span class="n">yml</span>
+</code></pre></div>
+<p>The same <code>conda env update ... --prune</code> command is how you pick up a newer <code>environment.yml</code>
+after a <code>git pull</code>.</p>
+</div>
+<!-- -->
+
+<div class="callout callout-tip"><p class="callout-title">Tip</p><p><code>environment.yml</code> automatically sets <code>KMP_DUPLICATE_LIB_OK=TRUE</code> whenever you run <code>conda activate</code>. This prevents an import-time crash such as:</p>
+<div class="highlight"><pre><span></span><code>OMP: Error #15: Initializing libomp.dll, but found libiomp5md.dll already initialized
+</code></pre></div>
+<p>The error occurs because pip's <code>torch</code> and the conda-forge scientific stack load different OpenMP runtimes.</p>
+<p>If you created the environment <strong>before</strong> this configuration was added, run the following once, then reactivate the environment:</p>
+<div class="highlight"><pre><span></span><code><span class="n">conda</span> <span class="n">env</span> <span class="n">config</span> <span class="n">vars</span> <span class="nb">set </span><span class="n">KMP_DUPLICATE_LIB_OK</span><span class="p">=</span><span class="n">TRUE</span> <span class="n">-n</span> <span class="n">corrdiff-hosted-client</span>
+<span class="n">conda</span> <span class="n">deactivate</span>
+<span class="n">conda</span> <span class="n">activate</span> <span class="n">corrdiff-hosted-client</span>
+</code></pre></div>
+</div>
+<p><strong>3. Run the sanity check:</strong></p>
+<div class="highlight"><pre><span></span><code><span class="n">python</span> <span class="n">test_hosted_endpoint</span><span class="p">.</span><span class="n">py</span> <span class="n">https</span><span class="p">://</span><span class="n">corrdiff-laurahu</span><span class="p">.</span><span class="n">nrp-nautilus</span><span class="p">.</span><span class="n">io</span>
+</code></pre></div>
+<p>If it prints <code>SUCCESS</code>, you're fully set up.</p>
+<!-- -->
+
+<div class="callout callout-important"><p class="callout-title">Important</p><p>For the rest of this guide, run everything from this same Anaconda Prompt with
+<code>corrdiff-hosted-client</code> activated (<code>conda activate corrdiff-hosted-client</code> if you open a new
+terminal). Wherever the guide says <code>uv run python ...</code>, use plain <code>python ...</code> instead — same
+for <code>uv run jupyter notebook</code> → plain <code>jupyter notebook</code>. Everything else (the code in each
+step) is identical.</p>
+</div>
+<h2 id="running-forecasts">Running Forecasts</h2>
+<p>First, we want to pick where to run the code</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Command</th>
+<th>Then</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Notebook</strong></td>
+<td><code>uv run jupyter notebook</code> or just <code>jupyter notebook</code> in conda</td>
+<td>Opens Jupyter in your browser. Open <a href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/RunningForecasts.ipynb" target="_blank" rel="noopener">RunningForecasts.ipynb</a> — Steps 1–5 are already written as cells, nothing to copy. Run All and you're done.</td>
+</tr>
+<tr>
+<td><strong>Script / REPL</strong></td>
+<td><code>uv run python your_script.py</code>, or just <code>uv run python</code></td>
+<td>Paste the steps below into a <code>.py</code> file, or run them one at a time in the interactive shell.</td>
+</tr>
+</tbody>
+</table></div>
+<p>If you're not sure which to pick: the notebook is easier for exploring and re-plotting results
+(Step 5) without re-running the whole request each time.</p>
+<!-- -->
+
+<div class="callout callout-tip"><p class="callout-title">Tip</p><p>The steps below walk through exactly what's in <code>RunningForecasts.ipynb</code>, cell by cell — read
+them if you want to understand what the code does or adapt it into your own script. If you just
+want results, you don't need to copy any of it: open the notebook and run it.</p>
+</div>
+<h3 id="step-1-check-the-endpoint-is-up">Step 1 — Check the endpoint is up</h3>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">requests</span>
+
+<span class="n">BASE_URL</span> <span class="o">=</span> <span class="s2">&quot;https://corrdiff-laurahu.nrp-nautilus.io&quot;</span>
+
+<span class="n">r</span> <span class="o">=</span> <span class="n">requests</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">BASE_URL</span><span class="si">}</span><span class="s2">/v1/health/ready&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">status_code</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+</code></pre></div>
+<h3 id="step-2-build-an-input-tensor">Step 2 — Build an input tensor</h3>
+<p>CorrDiff expects a specific stack of GEFS variables cropped to a CONUS bounding box, plus a
+lead-time field. This runs entirely on CPU.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">posixpath</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">earth2studio.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">GEFS_FX</span><span class="p">,</span> <span class="n">GEFS_FX_721x1440</span>
+
+<span class="c1"># Windows-only fix: earth2studio&#39;s GEFS source builds S3 object keys with os.path.join,</span>
+<span class="c1"># which uses backslashes on Windows -&gt; invalid keys -&gt; 404 FileNotFoundError. This makes</span>
+<span class="c1"># it use forward slashes instead, without touching os.path anywhere else in the process.</span>
+<span class="c1"># No-op on Mac/Linux, where os.path.join already produces forward slashes.</span>
+<span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;nt&quot;</span><span class="p">:</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">earth2studio.data.gefs</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_gefs_module</span>
+
+    <span class="k">class</span><span class="w"> </span><span class="nc">_PosixOSProxy</span><span class="p">:</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">posixpath</span>
+        <span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+            <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">os</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+
+    <span class="n">_gefs_module</span><span class="o">.</span><span class="n">os</span> <span class="o">=</span> <span class="n">_PosixOSProxy</span><span class="p">()</span>
+
+<span class="n">GEFS_SELECT_VARIABLES</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;u10m&quot;</span><span class="p">,</span> <span class="s2">&quot;v10m&quot;</span><span class="p">,</span> <span class="s2">&quot;t2m&quot;</span><span class="p">,</span> <span class="s2">&quot;r2m&quot;</span><span class="p">,</span> <span class="s2">&quot;sp&quot;</span><span class="p">,</span> <span class="s2">&quot;msl&quot;</span><span class="p">,</span> <span class="s2">&quot;tcwv&quot;</span><span class="p">]</span>
+<span class="n">GEFS_VARIABLES</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;u1000&quot;</span><span class="p">,</span> <span class="s2">&quot;u925&quot;</span><span class="p">,</span> <span class="s2">&quot;u850&quot;</span><span class="p">,</span> <span class="s2">&quot;u700&quot;</span><span class="p">,</span> <span class="s2">&quot;u500&quot;</span><span class="p">,</span> <span class="s2">&quot;u250&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;v1000&quot;</span><span class="p">,</span> <span class="s2">&quot;v925&quot;</span><span class="p">,</span> <span class="s2">&quot;v850&quot;</span><span class="p">,</span> <span class="s2">&quot;v700&quot;</span><span class="p">,</span> <span class="s2">&quot;v500&quot;</span><span class="p">,</span> <span class="s2">&quot;v250&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;z1000&quot;</span><span class="p">,</span> <span class="s2">&quot;z925&quot;</span><span class="p">,</span> <span class="s2">&quot;z850&quot;</span><span class="p">,</span> <span class="s2">&quot;z700&quot;</span><span class="p">,</span> <span class="s2">&quot;z500&quot;</span><span class="p">,</span> <span class="s2">&quot;z200&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;t1000&quot;</span><span class="p">,</span> <span class="s2">&quot;t925&quot;</span><span class="p">,</span> <span class="s2">&quot;t850&quot;</span><span class="p">,</span> <span class="s2">&quot;t700&quot;</span><span class="p">,</span> <span class="s2">&quot;t500&quot;</span><span class="p">,</span> <span class="s2">&quot;t100&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;r1000&quot;</span><span class="p">,</span> <span class="s2">&quot;r925&quot;</span><span class="p">,</span> <span class="s2">&quot;r850&quot;</span><span class="p">,</span> <span class="s2">&quot;r700&quot;</span><span class="p">,</span> <span class="s2">&quot;r500&quot;</span><span class="p">,</span> <span class="s2">&quot;r100&quot;</span><span class="p">,</span>
+<span class="p">]</span>
+
+<span class="n">ds_gefs</span> <span class="o">=</span> <span class="n">GEFS_FX</span><span class="p">(</span><span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">ds_gefs_select</span> <span class="o">=</span> <span class="n">GEFS_FX_721x1440</span><span class="p">(</span><span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">member</span><span class="o">=</span><span class="s2">&quot;gec00&quot;</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">fetch_input_gefs</span><span class="p">(</span><span class="n">time</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">lead_time</span><span class="p">:</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">content_dtype</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;float32&quot;</span><span class="p">):</span>
+    <span class="n">dtype</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">np</span><span class="p">,</span> <span class="n">content_dtype</span><span class="p">))</span>
+    <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="mf">9.80665</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">)</span>
+
+    <span class="n">select_data</span> <span class="o">=</span> <span class="n">ds_gefs_select</span><span class="p">(</span><span class="n">time</span><span class="p">,</span> <span class="n">lead_time</span><span class="p">,</span> <span class="n">GEFS_SELECT_VARIABLES</span><span class="p">)</span><span class="o">.</span><span class="n">values</span>
+    <span class="n">select_data</span> <span class="o">=</span> <span class="n">select_data</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="p">:,</span> <span class="mi">148</span><span class="p">:</span><span class="mi">277</span><span class="p">,</span> <span class="mi">900</span><span class="p">:</span><span class="mi">1201</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+
+    <span class="n">pressure_data</span> <span class="o">=</span> <span class="n">ds_gefs</span><span class="p">(</span><span class="n">time</span><span class="p">,</span> <span class="n">lead_time</span><span class="p">,</span> <span class="n">GEFS_VARIABLES</span><span class="p">)</span>
+    <span class="n">pressure_data</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">functional</span><span class="o">.</span><span class="n">interpolate</span><span class="p">(</span>
+        <span class="n">torch</span><span class="o">.</span><span class="n">as_tensor</span><span class="p">(</span><span class="n">pressure_data</span><span class="o">.</span><span class="n">values</span><span class="p">),</span>
+        <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">GEFS_VARIABLES</span><span class="p">),</span> <span class="mi">721</span><span class="p">,</span> <span class="mi">1440</span><span class="p">),</span>
+        <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;nearest&quot;</span><span class="p">,</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span>
+    <span class="n">pressure_data</span> <span class="o">=</span> <span class="n">pressure_data</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">,</span> <span class="p">:,</span> <span class="mi">148</span><span class="p">:</span><span class="mi">277</span><span class="p">,</span> <span class="mi">900</span><span class="p">:</span><span class="mi">1201</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
+
+    <span class="n">z_vars</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;z1000&quot;</span><span class="p">,</span> <span class="s2">&quot;z925&quot;</span><span class="p">,</span> <span class="s2">&quot;z850&quot;</span><span class="p">,</span> <span class="s2">&quot;z700&quot;</span><span class="p">,</span> <span class="s2">&quot;z500&quot;</span><span class="p">,</span> <span class="s2">&quot;z200&quot;</span><span class="p">}</span>
+    <span class="n">z_indices</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">GEFS_VARIABLES</span><span class="p">)</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">z_vars</span><span class="p">]</span>
+    <span class="n">pressure_data</span><span class="p">[:,</span> <span class="n">z_indices</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span> <span class="o">/=</span> <span class="n">g</span>
+
+    <span class="n">lead_hour</span> <span class="o">=</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">lead_time</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">//</span> <span class="p">(</span><span class="mi">3</span> <span class="o">*</span> <span class="mi">60</span> <span class="o">*</span> <span class="mi">60</span><span class="p">))</span>
+                 <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">129</span><span class="p">,</span> <span class="mi">301</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">))</span>
+
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">select_data</span><span class="p">,</span> <span class="n">pressure_data</span><span class="p">,</span> <span class="n">lead_hour</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)[</span><span class="kc">None</span><span class="p">]</span>
+
+<span class="c1"># Example: Tennessee Valley flood, forecast initialized 2025-04-04 00Z, 24-hour lead time</span>
+<span class="n">time</span> <span class="o">=</span> <span class="n">datetime</span><span class="p">(</span><span class="mi">2025</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+<span class="n">lead_time</span> <span class="o">=</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="mi">24</span><span class="p">)</span>  <span class="c1"># must be a multiple of 3 hours, up to 24</span>
+<span class="n">input_array</span> <span class="o">=</span> <span class="n">fetch_input_gefs</span><span class="p">(</span><span class="n">time</span><span class="p">,</span> <span class="n">lead_time</span><span class="p">)</span>
+<span class="n">np</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">&quot;corrdiff_inputs.npy&quot;</span><span class="p">,</span> <span class="n">input_array</span><span class="p">)</span>
+</code></pre></div>
+<h3 id="step-3-send-the-inference-request">Step 3 — Send the inference request</h3>
+<div class="highlight"><pre><span></span><code><span class="c1"># `with` closes the file afterwards; an unclosed handle can lock the file on</span>
+<span class="c1"># Windows if you re-run this cell.</span>
+<span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="s2">&quot;corrdiff_inputs.npy&quot;</span><span class="p">,</span> <span class="s2">&quot;rb&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">input_file</span><span class="p">:</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="n">requests</span><span class="o">.</span><span class="n">post</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">BASE_URL</span><span class="si">}</span><span class="s2">/v1/infer&quot;</span><span class="p">,</span>
+        <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;accept&quot;</span><span class="p">:</span> <span class="s2">&quot;application/x-tar&quot;</span><span class="p">},</span>
+        <span class="n">data</span><span class="o">=</span><span class="p">{</span>
+            <span class="s2">&quot;samples&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>   <span class="c1"># number of ensemble members</span>
+            <span class="s2">&quot;steps&quot;</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span>    <span class="c1"># diffusion steps</span>
+            <span class="s2">&quot;seed&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="p">},</span>
+        <span class="n">files</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;input_array&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;input_array&quot;</span><span class="p">,</span> <span class="n">input_file</span><span class="p">)},</span>
+        <span class="n">timeout</span><span class="o">=</span><span class="mi">3000</span><span class="p">,</span>
+    <span class="p">)</span>
+<span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">status_code</span> <span class="o">!=</span> <span class="mi">200</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">content</span><span class="p">)</span>
+
+<span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="s2">&quot;output.tar&quot;</span><span class="p">,</span> <span class="s2">&quot;wb&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+    <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">content</span><span class="p">)</span>
+</code></pre></div>
+<h3 id="step-4-read-the-output">Step 4 — Read the output</h3>
+<p>Each ensemble member comes back as a <code>.npy</code> file inside the tar archive.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">io</span><span class="o">,</span><span class="w"> </span><span class="nn">tarfile</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">samples</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">with</span> <span class="n">tarfile</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">&quot;output.tar&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">tar</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">member</span> <span class="ow">in</span> <span class="n">tar</span><span class="o">.</span><span class="n">getmembers</span><span class="p">():</span>
+        <span class="n">buf</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">BytesIO</span><span class="p">(</span><span class="n">tar</span><span class="o">.</span><span class="n">extractfile</span><span class="p">(</span><span class="n">member</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">())</span>
+        <span class="n">buf</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">samples</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">buf</span><span class="p">))</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">samples</span><span class="p">),</span> <span class="n">samples</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+</code></pre></div>
+<p>Output channel order is <code>["u10m", "v10m", "t2m", "tp", "csnow", "cicep", "cfrzr", "crain"]</code>.
+For lat/lon coordinates to map the CONUS output grid, download <code>corrdiff_output_lat.npy</code> and
+<code>corrdiff_output_lon.npy</code> from this repo.</p>
+<h3 id="step-5-visualize-a-variable">Step 5 — Visualize a variable</h3>
+<p><code>matplotlib</code> and <code>cartopy</code> are included via <code>uv sync</code>. Here's the ensemble-mean precipitation
+plotted on a Lambert Conformal projection over CONUS:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mpl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.colors</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mcolors</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">cartopy.crs</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ccrs</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">cartopy.feature</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">cfeature</span>
+
+<span class="n">lats</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">&quot;corrdiff_output_lat.npy&quot;</span><span class="p">)</span>
+<span class="n">lons</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">&quot;corrdiff_output_lon.npy&quot;</span><span class="p">)</span> <span class="o">-</span> <span class="mi">360</span>
+
+<span class="n">precp</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">([</span><span class="n">s</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">samples</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+<span class="c1"># Zoom to the Tennessee Valley region</span>
+<span class="n">LAT_MIN</span><span class="p">,</span> <span class="n">LAT_MAX</span> <span class="o">=</span> <span class="mf">32.0</span><span class="p">,</span> <span class="mf">41.0</span>
+<span class="n">LON_MIN</span><span class="p">,</span> <span class="n">LON_MAX</span> <span class="o">=</span> <span class="o">-</span><span class="mf">97.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">82.0</span>
+
+<span class="c1"># GPCP-style precipitation color scale</span>
+<span class="n">gpcp_colors</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s1">&#39;#dfc2a5&#39;</span><span class="p">,</span> <span class="s1">&#39;#7ec9d0&#39;</span><span class="p">,</span> <span class="s1">&#39;#5eb35e&#39;</span><span class="p">,</span> <span class="s1">&#39;#99cc33&#39;</span><span class="p">,</span> <span class="s1">&#39;#f2f22e&#39;</span><span class="p">,</span>
+    <span class="s1">&#39;#e6e600&#39;</span><span class="p">,</span> <span class="s1">&#39;#ff9999&#39;</span><span class="p">,</span> <span class="s1">&#39;#ff4d4d&#39;</span><span class="p">,</span> <span class="s1">&#39;#cc0000&#39;</span><span class="p">,</span> <span class="s1">&#39;#993366&#39;</span><span class="p">,</span> <span class="s1">&#39;#1a1a1a&#39;</span>
+<span class="p">]</span>
+<span class="n">continuous_cmap</span> <span class="o">=</span> <span class="n">mcolors</span><span class="o">.</span><span class="n">LinearSegmentedColormap</span><span class="o">.</span><span class="n">from_list</span><span class="p">(</span><span class="s2">&quot;gpcp_cont&quot;</span><span class="p">,</span> <span class="n">gpcp_colors</span><span class="p">)</span>
+<span class="n">hour_levels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">11</span><span class="p">)</span>  <span class="c1"># single lead time, not an accumulated total</span>
+<span class="n">custom_cmap</span> <span class="o">=</span> <span class="n">mcolors</span><span class="o">.</span><span class="n">ListedColormap</span><span class="p">(</span><span class="n">continuous_cmap</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">hour_levels</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)))</span>
+<span class="n">norm</span> <span class="o">=</span> <span class="n">mcolors</span><span class="o">.</span><span class="n">BoundaryNorm</span><span class="p">(</span><span class="n">hour_levels</span><span class="p">,</span> <span class="n">ncolors</span><span class="o">=</span><span class="n">custom_cmap</span><span class="o">.</span><span class="n">N</span><span class="p">)</span>
+
+<span class="n">projection</span> <span class="o">=</span> <span class="n">ccrs</span><span class="o">.</span><span class="n">LambertConformal</span><span class="p">(</span>
+    <span class="n">central_longitude</span><span class="o">=</span><span class="p">(</span><span class="n">LON_MIN</span> <span class="o">+</span> <span class="n">LON_MAX</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
+    <span class="n">central_latitude</span><span class="o">=</span><span class="p">(</span><span class="n">LAT_MIN</span> <span class="o">+</span> <span class="n">LAT_MAX</span><span class="p">)</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span>
+    <span class="n">standard_parallels</span><span class="o">=</span><span class="p">(</span><span class="mi">33</span><span class="p">,</span> <span class="mi">45</span><span class="p">),</span>
+<span class="p">)</span>
+
+<span class="n">fig</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">8</span><span class="p">))</span>
+<span class="n">ax</span> <span class="o">=</span> <span class="n">fig</span><span class="o">.</span><span class="n">add_subplot</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">projection</span><span class="o">=</span><span class="n">projection</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_extent</span><span class="p">([</span><span class="n">LON_MIN</span><span class="p">,</span> <span class="n">LON_MAX</span><span class="p">,</span> <span class="n">LAT_MIN</span><span class="p">,</span> <span class="n">LAT_MAX</span><span class="p">],</span> <span class="n">crs</span><span class="o">=</span><span class="n">ccrs</span><span class="o">.</span><span class="n">PlateCarree</span><span class="p">())</span>
+<span class="n">c</span> <span class="o">=</span> <span class="n">ax</span><span class="o">.</span><span class="n">pcolormesh</span><span class="p">(</span><span class="n">lons</span><span class="p">,</span> <span class="n">lats</span><span class="p">,</span> <span class="n">precp</span><span class="p">,</span> <span class="n">transform</span><span class="o">=</span><span class="n">ccrs</span><span class="o">.</span><span class="n">PlateCarree</span><span class="p">(),</span> <span class="n">cmap</span><span class="o">=</span><span class="n">custom_cmap</span><span class="p">,</span> <span class="n">norm</span><span class="o">=</span><span class="n">norm</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">coastlines</span><span class="p">(</span><span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">add_feature</span><span class="p">(</span><span class="n">cfeature</span><span class="o">.</span><span class="n">STATES</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="s2">&quot;white&quot;</span><span class="p">)</span>
+
+<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span>
+    <span class="sa">f</span><span class="s2">&quot;CorrDiff Ensemble-Mean Precipitation </span><span class="se">\n</span><span class="si">{</span><span class="n">time</span><span class="si">:</span><span class="s2">%Y-%m-%d %HZ</span><span class="si">}</span><span class="s2"> + </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">lead_time</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span><span class="w"> </span><span class="o">//</span><span class="w"> </span><span class="mi">3600</span><span class="p">)</span><span class="si">}</span><span class="s2">h&quot;</span><span class="p">,</span>
+    <span class="n">fontsize</span><span class="o">=</span><span class="mi">13</span><span class="p">,</span> <span class="n">fontweight</span> <span class="o">=</span> <span class="s1">&#39;bold&#39;</span>
+<span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">colorbar</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">shrink</span><span class="o">=</span><span class="mf">0.6</span><span class="p">,</span> <span class="n">ticks</span><span class="o">=</span><span class="n">hour_levels</span><span class="p">[::</span><span class="mi">2</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;Total Hourly Precipitation mm&quot;</span><span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="s2">&quot;precp.png&quot;</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>  <span class="c1"># displays inline if you&#39;re in a notebook; no-op otherwise</span>
+</code></pre></div>
+<!-- -->
+
+<div class="callout callout-note"><p class="callout-title">Note</p><p>The first time <code>cfeature.STATES</code>/<code>.coastlines()</code> run, cartopy downloads Natural Earth map
+data from the internet and caches it locally — expect a short delay on first use only.</p>
+</div>
+<hr />
+<h2 id="troubleshooting">Troubleshooting</h2>
+<ul>
+<li><strong>Connection refused / timeout on Step 1</strong> — the host's NIM deployment likely isn't running
+  right now. Check with them.</li>
+<li><strong>413 error on Step 3</strong> — the request body exceeded the ingress upload limit; this is a
+  server-side config the host needs to raise, not something you can fix client-side.</li>
+<li><strong>Request hangs for a long time</strong> — expected. Diffusion inference time scales with
+  <code>samples × steps</code>. Lower both if you want faster (lower-quality) results.</li>
+<li><strong>Map shows a colorbar but no data (Step 5)</strong> — if you added <code>ax.gridlines(draw_labels=True, ...)</code>
+  on top of the <code>LambertConformal</code> example, some Cartopy/Matplotlib version combos throw partway
+  through label placement, which can silently drop the map layer while the colorbar (drawn
+  separately) still renders. Either drop <code>draw_labels=True</code>, or add gridlines without labels.</li>
+<li><strong><code>conda env create</code> fails with <code>prefix already exists</code> (Windows)</strong> — the environment is
+  left over from an earlier attempt; run <code>conda env update -n corrdiff-hosted-client -f
+  environment.yml --prune</code> instead (see <a href="#windows-setup-via-conda">Windows Setup via conda</a>).</li>
+<li><strong><code>git</code> is not recognized (Windows)</strong> — git was installed after the terminal was opened;
+  close and reopen it.</li>
+<li><strong><code>uv sync</code> fails with <code>eccodeslib ... doesn't have a source distribution or wheel for the
+  current platform</code> (Windows)</strong> — expected, see <a href="#windows-setup-via-conda">Windows Setup via conda</a>.</li>
+<li><strong>Jupyter kernel dies with no traceback, specifically on <code>from earth2studio.data import ...</code>
+  (Windows/conda)</strong> — this is <code>OMP: Error #15</code>, a duplicate-OpenMP-runtime crash between pip's
+  <code>torch</code> and conda-forge's scientific stack. It's silent in Jupyter because it's a native crash,
+  not a Python exception — to see the real error, run the same import in a plain <code>python</code> REPL
+  from Anaconda Prompt instead. Fixed automatically in <code>environment.yml</code> going forward; if your
+  environment predates that, see the <code>KMP_DUPLICATE_LIB_OK</code> fix in
+  <a href="#windows-setup-via-conda">Windows Setup via conda</a>.</li>
+<li><strong><code>FileNotFoundError</code> / 404 fetching a <code>.idx</code> file with a backslash in the path (Windows,
+  Step 2)</strong>, e.g. <code>noaa-gefs-pds\gefs.20240926/00\atmos\...</code> — this is a real bug in
+  <code>earth2studio</code>'s GEFS source: it builds S3 object keys with <code>os.path.join</code>, which uses <code>\</code> on
+  Windows, producing a key that doesn't exist. It's a genuine upstream issue, not anything in this
+  guide's setup. The <code>_PosixOSProxy</code> block already included at the top of Step 2 above works
+  around it — if you're seeing this error, you're likely running an older copy of Step 2 without
+  that fix; re-copy the current version.</li>
+</ul><section class="related"><h2 id="related-files">Related files</h2><div class="file-grid"><a class="file-card" href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/environment.yml" target="_blank" rel="noopener"><svg class="folder-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.75A1.75 1.75 0 0 1 4.75 5h4.19c.46 0 .9.18 1.23.51L11.5 6.84c.14.14.33.22.53.22h7.22c.97 0 1.75.78 1.75 1.75v8.44c0 .97-.78 1.75-1.75 1.75H4.75A1.75 1.75 0 0 1 3 17.25V6.75Z"/></svg><span class="file-text"><span class="file-name">environment.yml</span><span class="file-desc">Conda environment for Windows, with versions pinned to match uv.lock.</span></span><span class="file-cta">View &amp; download on GitHub&nbsp;&rarr;</span></a></div></section></article><nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul><li class="toc-l2"><a href="#prerequisite">Prerequisite</a></li><li class="toc-l2"><a href="#setup">Setup</a></li><li class="toc-l3"><a href="#macoslinux-setup">MacOS/Linux Setup</a></li><li class="toc-l3"><a href="#windows-setup-via-conda">Windows Setup (via conda)</a></li><li class="toc-l2"><a href="#running-forecasts">Running Forecasts</a></li><li class="toc-l3"><a href="#step-1-check-the-endpoint-is-up">Step 1 — Check the endpoint is up</a></li><li class="toc-l3"><a href="#step-2-build-an-input-tensor">Step 2 — Build an input tensor</a></li><li class="toc-l3"><a href="#step-3-send-the-inference-request">Step 3 — Send the inference request</a></li><li class="toc-l3"><a href="#step-4-read-the-output">Step 4 — Read the output</a></li><li class="toc-l3"><a href="#step-5-visualize-a-variable">Step 5 — Visualize a variable</a></li><li class="toc-l2"><a href="#troubleshooting">Troubleshooting</a></li><li class="toc-l2"><a href="#related-files">Related files</a></li></ul></nav></div>
+</main>
+<footer class="footer"><div class="container">
+  <p>Earth-2 CorrDiff NIM User Guide · Source and files on <a href="https://github.com/xlaurahu/CorrDiffSCIL" target="_blank" rel="noopener">GitHub</a></p>
+  <p class="muted">CorrDiff, NIM and Earth2Studio are NVIDIA products. This guide documents deploying and calling CorrDiff NIM 1.0.0.</p>
+</div></footer>
+</body>
+</html>

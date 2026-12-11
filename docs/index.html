@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CorrDiff NIM Guide</title>
+<meta name="description" content="A guide for generating AI weather forecasts with NVIDIA Earth-2 Correction Diffusion (CorrDiff) NIM: deploy it on a GPU cluster or call a hosted endpoint from any Python environment.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pygments.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="26" height="26"><span>CorrDiff NIM Guide</span></a>
+    <a class="gh-link" href="https://github.com/xlaurahu/CorrDiffSCIL" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+  </div>
+  <nav class="tabs" aria-label="Sections"><div class="container tabs-inner"><a href="index.html" aria-current="page">Home</a><a href="deploy.html">Deploy NIM</a><a href="cluster-access.html">Cluster Access</a><a href="expose.html">Public Endpoint</a><a href="hosted-inference.html">Hosted Inference</a><a href="case-studies.html">Case Studies</a><a href="troubleshooting.html">Troubleshooting</a></div></nav>
+</div>
+<main id="main">
+
+<div class="container "><article class="content">
+<section class="hero">
+  <div class="hero-text">
+    <p class="eyebrow">NVIDIA Earth-2 · CorrDiff NIM 1.0.0</p>
+    <h1>High-resolution AI weather forecasts with CorrDiff</h1>
+    <p class="hero-lead">A practical guide to running NVIDIA's Correction Diffusion (CorrDiff) model: deploy your own NIM on a GPU cluster, or send forecasts to a hosted endpoint from any Python environment, no GPU required.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="deploy.html">Deploy your own NIM</a>
+      <a class="btn btn-secondary" href="hosted-inference.html">Use hosted inference</a>
+    </div>
+  </div>
+  <div class="hero-media card">
+    <div class="player" data-src="assets/helene/{var}_{frame}.webp" data-vars="wind:Wind speed,precip:Precipitation,vorticity:Vorticity" data-frames="0,1,2,3,4" data-labels="Sep 26 · 18:00|Sep 26 · 21:00|Sep 27 · 00:00|Sep 27 · 03:00|Sep 27 · 06:00" data-interval="1100"><div class="player-stage"><img src="assets/helene/wind_0.webp" alt="CorrDiff 3 km downscaled forecast of Hurricane Helene" width="1600" height="1000"></div></div>
+    <p class="media-caption"><strong>Hurricane Helene, September 2024.</strong> CorrDiff 3&nbsp;km downscaled wind speed, precipitation and vorticity over the Gulf of Mexico as the storm approached landfall. <a href="case-studies.html#hurricane-helene">Read the case study&nbsp;&rarr;</a></p>
+  </div>
+</section>
+
+<section class="section">
+  <h2 class="section-title">Choose your path</h2>
+  <div class="path-grid">
+    <a class="path-card card" href="deploy.html">
+      <span class="path-tag">GPU access</span>
+      <h3>Deploy your own NIM</h3>
+      <p>For users with a namespace on the NRP Nautilus cluster. Create your NGC credentials, launch the CorrDiff container with <code>kubectl</code>, and run inference from JupyterHub.</p>
+      <span class="path-link">Deployment guide &rarr;</span>
+    </a>
+    <a class="path-card card" href="hosted-inference.html">
+      <span class="path-tag">No GPU needed</span>
+      <h3>Use a hosted endpoint</h3>
+      <p>For users without GPU or Kubernetes access. Set up a Python environment on macOS, Linux or Windows and send forecast requests to an already-running CorrDiff NIM.</p>
+      <span class="path-link">Hosted inference guide &rarr;</span>
+    </a>
+  </div>
+</section>
+
+<section class="section">
+  <h2 class="section-title">In this guide</h2>
+  <div class="link-grid">
+    <a class="link-card" href="cluster-access.html"><h3>Cluster Access</h3><p>Install <code>kubectl</code> and <code>kubelogin</code> and connect to NRP Nautilus.</p></a>
+    <a class="link-card" href="expose.html"><h3>Public Endpoint</h3><p>Expose your NIM over HTTPS so others can call it without cluster access.</p></a>
+    <a class="link-card" href="case-studies.html"><h3>Case Studies</h3><p>Hurricane Helene (2024) and the Lower Ohio River Valley flood (2025).</p></a>
+    <a class="link-card" href="troubleshooting.html"><h3>Troubleshooting</h3><p>Fix image-pull and authentication errors when deploying.</p></a>
+  </div>
+</section>
+
+<section class="section">
+  <div class="callout callout-note"><p class="callout-title">Note</p><p>CorrDiff NIM 1.1.0 was released on January 20, 2026 and requires an NVIDIA AI Enterprise subscription. This guide uses version 1.0.0.</p></div>
+  <div class="resources">
+    <h2 class="section-title">Resources</h2>
+    <ul class="resource-list">
+      <li><a href="https://www.youtube.com/watch?v=rKQSJZzlZLo" target="_blank" rel="noopener">Video tutorial: deploying CorrDiff NIM</a></li>
+      <li><a href="https://docs.nvidia.com/nim/earth-2/corrdiff/latest/overview.html" target="_blank" rel="noopener">NVIDIA NIM documentation</a></li>
+      <li><a href="https://build.nvidia.com/nvidia/corrdiff/modelcard" target="_blank" rel="noopener">CorrDiff model card</a></li>
+      <li><a href="https://github.com/NVIDIA/earth2studio" target="_blank" rel="noopener">Earth2Studio</a></li>
+    </ul>
+  </div>
+</section>
+</article></div>
+</main>
+<footer class="footer"><div class="container">
+  <p>Earth-2 CorrDiff NIM User Guide · Source and files on <a href="https://github.com/xlaurahu/CorrDiffSCIL" target="_blank" rel="noopener">GitHub</a></p>
+  <p class="muted">CorrDiff, NIM and Earth2Studio are NVIDIA products. This guide documents deploying and calling CorrDiff NIM 1.0.0.</p>
+</div></footer>
+</body>
+</html>

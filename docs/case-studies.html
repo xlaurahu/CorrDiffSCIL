@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case Studies · CorrDiff NIM Guide</title>
+<meta name="description" content="A guide for generating AI weather forecasts with NVIDIA Earth-2 Correction Diffusion (CorrDiff) NIM: deploy it on a GPU cluster or call a hosted endpoint from any Python environment.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pygments.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="26" height="26"><span>CorrDiff NIM Guide</span></a>
+    <a class="gh-link" href="https://github.com/xlaurahu/CorrDiffSCIL" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+  </div>
+  <nav class="tabs" aria-label="Sections"><div class="container tabs-inner"><a href="index.html">Home</a><a href="deploy.html">Deploy NIM</a><a href="cluster-access.html">Cluster Access</a><a href="expose.html">Public Endpoint</a><a href="hosted-inference.html">Hosted Inference</a><a href="case-studies.html" aria-current="page">Case Studies</a><a href="troubleshooting.html">Troubleshooting</a></div></nav>
+</div>
+<main id="main">
+<header class="page-header"><div class="container"><h1>Case Studies</h1><p class=lead>How well CorrDiff reproduces two high-impact events: a landfalling hurricane and an extreme inland rainfall event.</p></div></header>
+<div class="container docs-layout"><article class="content">
+<div class="case-switch" role="navigation" aria-label="Case studies">
+  <a href="#hurricane-helene">Hurricane Helene · Sep 2024</a>
+  <a href="#lower-ohio-river-valley-flood">Lower Ohio River Valley Flood · Apr 2025</a>
+</div>
+
+<section class="case" id="hurricane-helene">
+  <p class="eyebrow">Case study 1 · September 26, 2024</p>
+  <h2>Hurricane Helene</h2>
+  <h3 id="helene-overview">Overview</h3>
+  <p>Hurricane Helene made landfall near Perry, Florida on September 26, 2024 as a Category 4 storm, producing catastrophic rainfall, storm surge, and wind damage across the southeastern United States. The storm's rapid intensification before landfall and its exceptionally broad wind field made it one of the most impactful Atlantic hurricanes in recent history, with extreme precipitation extending hundreds of miles inland into the Appalachians and causing historic flooding in western North Carolina.</p>
+  <p>This case study evaluates CorrDiff, NVIDIA's generative AI downscaling model driven by HRRR initial conditions, on its ability to reproduce the spatial structure of precipitation, surface temperature, and wind speed at 15Z on September 26, 2024 (the landfall period), and to track the storm center location against both the HRRR forecast and the observed best track.</p>
+
+  <h3 id="helene-validation">Validation against HRRR and observed truth</h3>
+  <p>CorrDiff takes HRRR (High-Resolution Rapid Refresh) output as its initial condition and generates high-resolution downscaled fields. We validate against two references:</p>
+  <ul>
+    <li><strong>HRRR</strong>: the operational NWP model serving as the low-resolution input baseline, representing what the model starts from.</li>
+    <li><strong>Observed truth</strong>: best-track position data and surface observations, representing what actually happened.</li>
+  </ul>
+  <p>This dual comparison lets us assess whether CorrDiff adds value beyond the HRRR baseline and whether it can faithfully track the storm's structure and movement.</p>
+
+  <h3 id="helene-fields">Downscaled fields at 9/26 15Z</h3>
+  <div class="fig-grid">
+    <figure class="fig "><a href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/Hurricane%20Helene/HurrHele_CONUS_Precp_9_26_15.png" target="_blank" rel="noopener"><img src="assets/helene/conus_precip.webp" alt="Precipitation" loading="lazy"></a><figcaption>Precipitation</figcaption></figure>
+    <figure class="fig "><a href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/Hurricane%20Helene/HurrHele_CONUS_Temp_9_26_15.png" target="_blank" rel="noopener"><img src="assets/helene/conus_temp.webp" alt="Surface temperature" loading="lazy"></a><figcaption>Surface temperature</figcaption></figure>
+    <figure class="fig "><a href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/Hurricane%20Helene/HurrHele_CONUS_Windspeed_9_26_15.png" target="_blank" rel="noopener"><img src="assets/helene/conus_wind.webp" alt="Wind speed" loading="lazy"></a><figcaption>Wind speed</figcaption></figure>
+  </div>
+
+  <h3 id="helene-track">Storm track: CorrDiff vs. HRRR vs. observed</h3>
+  <figure class="fig fig-medium"><a href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/Hurricane%20Helene/HurrHele_Prediction_track.png" target="_blank" rel="noopener"><img src="assets/helene/track.webp" alt="Storm-center track predicted by CorrDiff and HRRR, compared with the observed best track." loading="lazy"></a><figcaption>Storm-center track predicted by CorrDiff and HRRR, compared with the observed best track.</figcaption></figure>
+
+  <h3 id="helene-animation">CorrDiff animation</h3>
+  <div class="card"><div class="player" data-src="assets/helene/{var}_{frame}.webp" data-vars="wind:Wind speed,precip:Precipitation,vorticity:Vorticity" data-frames="0,1,2,3,4" data-labels="Sep 26 · 18:00|Sep 26 · 21:00|Sep 27 · 00:00|Sep 27 · 03:00|Sep 27 · 06:00" data-interval="1100"><div class="player-stage"><img src="assets/helene/wind_0.webp" alt="CorrDiff 3 km downscaled forecast of Hurricane Helene" width="1600" height="1000"></div></div></div>
+  <p class="media-caption">3&nbsp;km wind speed, precipitation and vorticity, September 26 18:00 to September 27 06:00. <a href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/HurricaneHele.gif" target="_blank" rel="noopener">Original GIF (14&nbsp;MB)</a></p>
+
+  <h3 id="helene-references">References</h3>
+  <ul class="resource-list">
+    <li><a href="https://ftp.nhc.noaa.gov/atcf/archive/" target="_blank" rel="noopener">NHC Best Track: Hurricane Helene (ATCF archive)</a></li>
+    <li><a href="https://rapidrefresh.noaa.gov/hrrr/" target="_blank" rel="noopener">HRRR model, NOAA</a></li>
+  </ul>
+</section>
+
+<section class="case" id="lower-ohio-river-valley-flood">
+  <p class="eyebrow">Case study 2 · April 3, 2025</p>
+  <h2>Lower Ohio River Valley Flood</h2>
+  <h3 id="ohio-overview">Overview</h3>
+  <p>The Lower Ohio River Valley is a flood-prone corridor where converging weather systems and terrain funneling can produce extreme precipitation events within a short window. On April 3, 2025, a significant rainfall event struck this region, raising flood concerns along the Ohio River and its tributaries. This area is particularly sensitive to flash flooding because the river basin drains a large upstream area, meaning even localized heavy rainfall can rapidly translate into dangerous stream rises that threaten communities downstream.</p>
+  <p>Accurate, high-resolution precipitation forecasting is critical for early flood warning in this region. We evaluate CorrDiff against observational data to assess whether it can capture the spatial structure and intensity of such high-impact precipitation events.</p>
+
+  <h3 id="ohio-validation">Validation with MRMS 3-hour radar data</h3>
+  <p>As the observational benchmark, we use MRMS (Multi-Radar Multi-Sensor) Quantitative Precipitation Estimates at a 3-hour accumulation interval. MRMS is ideal for this validation for two reasons:</p>
+  <ol>
+    <li><strong>Spatial resolution</strong>: MRMS operates at ~1 km resolution, which closely matches CorrDiff's downscaled output resolution and allows a fair comparison of precipitation spatial patterns, peak intensities, and storm structure.</li>
+    <li><strong>Temporal resolution</strong>: the 3-hour QPE product captures sub-daily rainfall evolution, enabling us to track how the precipitation system developed and compare it to CorrDiff's hourly outputs on the same timescale.</li>
+  </ol>
+  <p>Together, these properties make MRMS the most appropriate validation source for testing whether CorrDiff can realistically reproduce extreme rainfall at the scale relevant to flood forecasting.</p>
+
+  <h3 id="ohio-initial">CorrDiff initial condition</h3>
+  <figure class="fig fig-medium"><a href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/Tennessee%20Valley/corrdiff_precip_initial.png" target="_blank" rel="noopener"><img src="assets/tennessee/initial.webp" alt="CorrDiff precipitation at the initial time." loading="lazy"></a><figcaption>CorrDiff precipitation at the initial time.</figcaption></figure>
+
+  <h3 id="ohio-daily">Daily precipitation: CorrDiff vs. MRMS radar</h3>
+  <div class="fig-grid fig-grid-2">
+    <figure class="fig "><a href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/Tennessee%20Valley/Corrdiff_summed_precip.png" target="_blank" rel="noopener"><img src="assets/tennessee/corrdiff_daily.webp" alt="CorrDiff daily precipitation" loading="lazy"></a><figcaption>CorrDiff daily precipitation</figcaption></figure>
+    <figure class="fig "><a href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/Tennessee%20Valley/Mrms_summed_precip.png" target="_blank" rel="noopener"><img src="assets/tennessee/mrms_daily.webp" alt="MRMS radar daily precipitation" loading="lazy"></a><figcaption>MRMS radar daily precipitation</figcaption></figure>
+  </div>
+
+  <h3 id="ohio-hourly">Hourly precipitation</h3>
+  <div class="card"><div class="player" data-src="assets/tennessee/hourly_{var}_{frame}.webp" data-vars="mmday:mm/day,mmhr:mm/hr" data-frames="03,06,09,12,15,18,21,24" data-labels="+3 h|+6 h|+9 h|+12 h|+15 h|+18 h|+21 h|+24 h" data-interval="900"><div class="player-stage"><img src="assets/tennessee/hourly_mmday_03.webp" alt="CorrDiff hourly precipitation forecast over the Lower Ohio River Valley" width="1600" height="1000"></div></div></div>
+  <p class="media-caption">CorrDiff precipitation every 3 hours of the 24-hour forecast. Switch units between mm/day and mm/hr.</p>
+
+  <h3 id="ohio-comparison">Regional CorrDiff prediction vs. MRMS and other observational products</h3>
+  <figure class="fig "><a href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/Tennessee%20Valley/totalsumprecp.png" target="_blank" rel="noopener"><img src="assets/tennessee/comparison.webp" alt="Regional total precipitation from CorrDiff compared with MRMS and other observational products." loading="lazy"></a><figcaption>Regional total precipitation from CorrDiff compared with MRMS and other observational products.</figcaption></figure>
+
+  <h3 id="ohio-uncertainty">Uncertainty measure with 8 samples</h3>
+  <figure class="fig fig-narrow"><a href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/Tennessee%20Valley/corrdiff_city_timeseries.png" target="_blank" rel="noopener"><img src="assets/tennessee/city_timeseries.webp" alt="Precipitation time series at individual cities across the 8 CorrDiff ensemble samples." loading="lazy"></a><figcaption>Precipitation time series at individual cities across the 8 CorrDiff ensemble samples.</figcaption></figure>
+
+  <h3 id="ohio-references">References</h3>
+  <ul class="resource-list">
+    <li><a href="https://noaa-mrms-pds.s3.amazonaws.com/index.html#CONUS/RadarOnly_QPE_03H_00.00/20250404/" target="_blank" rel="noopener">MRMS radar-only 3-hour QPE</a></li>
+    <li><a href="https://www.weather.gov/lmk/HistoricRainfallFloodingApril2-62025" target="_blank" rel="noopener">CoCoRaHS / NWS: Historic Rainfall and Flooding, April 2–6, 2025</a></li>
+    <li><a href="https://icharm.sdsu.edu/" target="_blank" rel="noopener">CMORPH (iCHARM)</a></li>
+  </ul>
+</section>
+<section class="related"><h2 id="related-files">Case study files</h2><div class="file-grid"><a class="file-card" href="https://github.com/xlaurahu/CorrDiffSCIL/tree/main/Hurricane%20Helene/" target="_blank" rel="noopener"><svg class="folder-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.75A1.75 1.75 0 0 1 4.75 5h4.19c.46 0 .9.18 1.23.51L11.5 6.84c.14.14.33.22.53.22h7.22c.97 0 1.75.78 1.75 1.75v8.44c0 .97-.78 1.75-1.75 1.75H4.75A1.75 1.75 0 0 1 3 17.25V6.75Z"/></svg><span class="file-text"><span class="file-name">Hurricane Helene/</span><span class="file-desc">Notebooks and full-resolution figures for the Hurricane Helene case study.</span></span><span class="file-cta">View &amp; download on GitHub&nbsp;&rarr;</span></a><a class="file-card" href="https://github.com/xlaurahu/CorrDiffSCIL/tree/main/Tennessee%20Valley/" target="_blank" rel="noopener"><svg class="folder-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.75A1.75 1.75 0 0 1 4.75 5h4.19c.46 0 .9.18 1.23.51L11.5 6.84c.14.14.33.22.53.22h7.22c.97 0 1.75.78 1.75 1.75v8.44c0 .97-.78 1.75-1.75 1.75H4.75A1.75 1.75 0 0 1 3 17.25V6.75Z"/></svg><span class="file-text"><span class="file-name">Tennessee Valley/</span><span class="file-desc">Figures, hourly maps and MRMS radar data for the Lower Ohio River Valley flood.</span></span><span class="file-cta">View &amp; download on GitHub&nbsp;&rarr;</span></a></div></section></article><nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul><li class="toc-l2"><a href="#hurricane-helene">Hurricane Helene</a></li><li class="toc-l3"><a href="#helene-fields">Downscaled fields</a></li><li class="toc-l3"><a href="#helene-track">Storm track</a></li><li class="toc-l3"><a href="#helene-animation">Animation</a></li><li class="toc-l2"><a href="#lower-ohio-river-valley-flood">Lower Ohio River Valley Flood</a></li><li class="toc-l3"><a href="#ohio-daily">CorrDiff vs. MRMS</a></li><li class="toc-l3"><a href="#ohio-hourly">Hourly precipitation</a></li><li class="toc-l3"><a href="#ohio-uncertainty">Uncertainty</a></li><li class="toc-l2"><a href="#related-files">Case study files</a></li></ul></nav></div>
+</main>
+<footer class="footer"><div class="container">
+  <p>Earth-2 CorrDiff NIM User Guide · Source and files on <a href="https://github.com/xlaurahu/CorrDiffSCIL" target="_blank" rel="noopener">GitHub</a></p>
+  <p class="muted">CorrDiff, NIM and Earth2Studio are NVIDIA products. This guide documents deploying and calling CorrDiff NIM 1.0.0.</p>
+</div></footer>
+</body>
+</html>

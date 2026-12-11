@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expose Your NIM as a Public Endpoint · CorrDiff NIM Guide</title>
+<meta name="description" content="A guide for generating AI weather forecasts with NVIDIA Earth-2 Correction Diffusion (CorrDiff) NIM: deploy it on a GPU cluster or call a hosted endpoint from any Python environment.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pygments.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="index.html"><img src="assets/favicon.svg" alt="" width="26" height="26"><span>CorrDiff NIM Guide</span></a>
+    <a class="gh-link" href="https://github.com/xlaurahu/CorrDiffSCIL" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
+  </div>
+  <nav class="tabs" aria-label="Sections"><div class="container tabs-inner"><a href="index.html">Home</a><a href="deploy.html">Deploy NIM</a><a href="cluster-access.html">Cluster Access</a><a href="expose.html" aria-current="page">Public Endpoint</a><a href="hosted-inference.html">Hosted Inference</a><a href="case-studies.html">Case Studies</a><a href="troubleshooting.html">Troubleshooting</a></div></nav>
+</div>
+<main id="main">
+<header class="page-header"><div class="container"><h1>Expose Your NIM as a Public Endpoint</h1><p class=lead>Give your running NIM a public HTTPS address so others can call it without cluster access.</p></div></header>
+<div class="container docs-layout"><article class="content"><p>This is a detailed, step-by-step guide for turning your <strong>already-deployed</strong> CorrDiff NIM into a
+public HTTPS endpoint that others can call from any Python environment — no <code>kubectl</code>, no NGC
+account, no GPU, no cluster access needed on their end. It documents exactly what was done (and
+verified working) for <code>corrdiff-nim-laurahu</code> on the <code>sdsu-shen-climate-lab</code> namespace, so you can
+replicate it for your own deployment on the same cluster.</p>
+<h2 id="prerequisites">Prerequisites</h2>
+<ul>
+<li>You've already completed the main <a href="index.html">README.md</a> deployment steps — your own
+  <code>corrdiff-nim-&lt;USERNAME&gt;</code> Deployment and <code>corrdiff-nim-service-&lt;USERNAME&gt;</code> Service are running.
+  Confirm with:
+  <div class="highlight"><pre><span></span><code>kubectl get pods,svc -n &lt;YOUR NAMESPACE&gt; | grep corrdiff
+</code></pre></div>
+  You should see your pod <code>Running</code> and a <code>corrdiff-nim-service-&lt;USERNAME&gt;</code> of <code>TYPE: ClusterIP</code>.</li>
+</ul>
+<h2 id="why-this-is-needed">Why this is needed</h2>
+<p><code>ClusterIP</code> services are only reachable from other pods inside the same Nautilus cluster (e.g.
+your own JupyterHub notebook) — not from someone's laptop. To let external users hit it, you need
+a Kubernetes <strong>Ingress</strong>, which gives the Service a real public hostname and TLS certificate.</p>
+<h2 id="step-1-copy-and-edit-the-ingress-manifest">Step 1 — Copy and edit the Ingress manifest</h2>
+<p>Start from <a href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/corrdiff-nim-ingress.yaml" target="_blank" rel="noopener">corrdiff-nim-ingress.yaml</a> in this repo — it's the
+manifest already confirmed working on this cluster, not a generic template. Copy it and replace
+every instance of <code>laurahu</code> with your own username:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">networking.k8s.io/v1</span>
+<span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ingress</span>
+<span class="nt">metadata</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">corrdiff-nim-ingress-&lt;USERNAME&gt;</span>
+<span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sdsu-shen-climate-lab</span>
+<span class="w">  </span><span class="nt">annotations</span><span class="p">:</span>
+<span class="w">    </span><span class="c1"># Default haproxy-ingress timeouts (~50s) cut off long-running diffusion inference</span>
+<span class="w">    </span><span class="c1"># requests mid-response even though the NIM finished successfully. Raise them here.</span>
+<span class="w">    </span><span class="nt">haproxy-ingress.github.io/timeout-server</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;600s&quot;</span>
+<span class="w">    </span><span class="nt">haproxy-ingress.github.io/timeout-server-fin</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;600s&quot;</span>
+<span class="w">    </span><span class="nt">haproxy-ingress.github.io/timeout-client</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;600s&quot;</span>
+<span class="w">    </span><span class="nt">haproxy-ingress.github.io/timeout-client-fin</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;600s&quot;</span>
+<span class="w">    </span><span class="nt">haproxy-ingress.github.io/timeout-connect</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;600s&quot;</span>
+<span class="nt">spec</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">ingressClassName</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">haproxy</span>
+<span class="w">  </span><span class="nt">tls</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">hosts</span><span class="p">:</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">corrdiff-&lt;USERNAME&gt;.nrp-nautilus.io</span>
+<span class="w">  </span><span class="nt">rules</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">corrdiff-&lt;USERNAME&gt;.nrp-nautilus.io</span>
+<span class="w">      </span><span class="nt">http</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">paths</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/</span>
+<span class="w">            </span><span class="nt">pathType</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ImplementationSpecific</span>
+<span class="w">            </span><span class="nt">backend</span><span class="p">:</span>
+<span class="w">              </span><span class="nt">service</span><span class="p">:</span>
+<span class="w">                </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">corrdiff-nim-service-&lt;USERNAME&gt;</span>
+<span class="w">                </span><span class="nt">port</span><span class="p">:</span>
+<span class="w">                  </span><span class="nt">number</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8000</span>
+</code></pre></div>
+<p>A few things worth knowing about <em>why</em> it's written this way, since deviating from these will
+break it:</p>
+<ul>
+<li><strong><code>ingressClassName: haproxy</code>, not <code>nginx</code>.</strong> This cluster's ingress controller is haproxy —
+  confirmed by inspecting another already-working Ingress in this namespace
+  (<code>kubectl get ingress -n sdsu-shen-climate-lab -o yaml</code>). Nginx-style annotations are silently
+  ignored here.</li>
+<li><strong>No <code>cert-manager.io/cluster-issuer</code> annotation.</strong> TLS for <code>*.nrp-nautilus.io</code> hosts is
+  auto-provisioned by the cluster; adding a cert-manager annotation isn't necessary and wasn't
+  present on the working reference Ingress either.</li>
+<li><strong>The <code>timeout-*</code> annotations are not optional.</strong> Without them, haproxy's default ~50-second
+  timeout kills the connection mid-response on any real inference request (e.g.
+  <code>samples=5, steps=10</code>) — the NIM finishes successfully server-side, but the client sees a
+  <code>ChunkedEncodingError: Response ended prematurely</code>. This was confirmed by reproducing the exact
+  50.3-second cutoff before adding these annotations.</li>
+<li><strong><code>pathType: ImplementationSpecific</code>, not <code>Prefix</code>.</strong> Matches the working reference Ingress on
+  this cluster; <code>Prefix</code> isn't guaranteed to behave the same way under this controller.</li>
+</ul>
+<h2 id="step-2-apply-it">Step 2 — Apply it</h2>
+<div class="highlight"><pre><span></span><code>kubectl apply -f corrdiff-nim-ingress-&lt;USERNAME&gt;.yaml -n &lt;YOUR NAMESPACE&gt;
+</code></pre></div>
+<p>Check it came up:</p>
+<div class="highlight"><pre><span></span><code>kubectl get ingress corrdiff-nim-ingress-&lt;USERNAME&gt; -n &lt;YOUR NAMESPACE&gt;
+kubectl describe ingress corrdiff-nim-ingress-&lt;USERNAME&gt; -n &lt;YOUR NAMESPACE&gt;
+</code></pre></div>
+<p>The <code>describe</code> output should show your host under <code>TLS: SNI routes ...</code> and your Service listed
+under <code>Rules</code> with a backend pod IP — if the backend shows no IP, your NIM pod likely isn't
+<code>Running</code> yet.</p>
+<h2 id="step-3-verify-its-actually-reachable">Step 3 — Verify it's actually reachable</h2>
+<div class="highlight"><pre><span></span><code>curl -sS https://corrdiff-&lt;USERNAME&gt;.nrp-nautilus.io/v1/health/ready
+</code></pre></div>
+<p>Expect <code>{"status":"ready"}</code>. If this hangs or errors, give it a minute — TLS cert provisioning
+for a brand-new hostname isn't always instant.</p>
+<h2 id="step-4-run-a-real-end-to-end-test">Step 4 — Run a real end-to-end test</h2>
+<p>Don't stop at the health check — it doesn't exercise the timeout annotations or a full inference
+round trip. From a clone of this repo:</p>
+<div class="highlight"><pre><span></span><code>uv sync
+uv run python test_hosted_endpoint.py https://corrdiff-&lt;USERNAME&gt;.nrp-nautilus.io
+</code></pre></div>
+<p>This sends a synthetic (not real weather data) array through the full pipeline — upload, GPU
+inference, tar response — in seconds. If you want to specifically confirm the timeout fix, edit
+the script's <code>samples</code>/<code>steps</code> up to something like <code>5</code>/<code>10</code> and time it; it should now complete
+in whatever time the model actually takes rather than dying at ~50 seconds.</p>
+<h2 id="step-5-point-people-to-it">Step 5 — Point people to it</h2>
+<p>Your endpoint is now live at <code>https://corrdiff-&lt;USERNAME&gt;.nrp-nautilus.io</code>. External users can
+follow <a href="hosted-inference.html">HostedInference.md</a> to call it from any Python environment — <strong>but
+that guide currently hardcodes <code>corrdiff-laurahu.nrp-nautilus.io</code> throughout</strong>. You have two
+options:</p>
+<ul>
+<li>Tell people to follow <code>HostedInference.md</code> but substitute your hostname everywhere it appears
+  (<code>BASE_URL</code> in Step 1, and the smoke-test command in Setup), or</li>
+<li>Make your own copy of <code>HostedInference.md</code> with your hostname substituted, so people don't have
+  to do that substitution themselves.</li>
+</ul>
+<!-- -->
+
+<div class="callout callout-caution"><p class="callout-title">Caution</p><p>This makes your GPU inference endpoint reachable from the public internet with <strong>no
+authentication</strong>. Anyone with the URL can submit inference requests and consume your shared GPU
+quota. Share it only with people you trust to use it responsibly.</p>
+</div>
+<h2 id="tearing-it-down">Tearing it down</h2>
+<p>When you're done hosting (or freeing up the shared GPU per the main README's guidance), delete
+both the Ingress and, if you're done entirely, the underlying deployment:</p>
+<div class="highlight"><pre><span></span><code>kubectl delete ingress corrdiff-nim-ingress-&lt;USERNAME&gt; -n &lt;YOUR NAMESPACE&gt;
+# and, per the main README, once you&#39;re done with the NIM itself:
+kubectl delete deployment corrdiff-nim-&lt;USERNAME&gt; -n &lt;YOUR NAMESPACE&gt;
+kubectl delete service corrdiff-nim-service-&lt;USERNAME&gt; -n &lt;YOUR NAMESPACE&gt;
+</code></pre></div>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<ul>
+<li><strong><code>describe ingress</code> shows no backend IP</strong> — your NIM pod isn't <code>Running</code> yet, or its labels
+  don't match the Service's selector. Check <code>kubectl get pods -n &lt;YOUR NAMESPACE&gt;</code>.</li>
+<li><strong>Health check hangs/times out</strong> — TLS cert not provisioned yet (wait a minute and retry), or
+  the Ingress didn't actually apply — recheck <code>kubectl get ingress</code>.</li>
+<li><strong>Real inference requests die at ~50 seconds with <code>ChunkedEncodingError</code></strong> — the timeout
+  annotations are missing or didn't apply; recheck they're present in <code>describe ingress</code> output
+  under <code>Annotations:</code>.</li>
+<li><strong>Other Nautilus namespace, different behavior</strong> — this guide's specifics (haproxy class, no
+  cert-manager annotation) were confirmed for <code>sdsu-shen-climate-lab</code> specifically. On a different
+  namespace, run <code>kubectl get ingress -n &lt;your namespace&gt; -o yaml</code> first to find a working example
+  to match, rather than assuming these exact values carry over.</li>
+</ul><section class="related"><h2 id="related-files">Related files</h2><div class="file-grid"><a class="file-card" href="https://github.com/xlaurahu/CorrDiffSCIL/blob/main/corrdiff-nim-ingress.yaml" target="_blank" rel="noopener"><svg class="folder-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.75A1.75 1.75 0 0 1 4.75 5h4.19c.46 0 .9.18 1.23.51L11.5 6.84c.14.14.33.22.53.22h7.22c.97 0 1.75.78 1.75 1.75v8.44c0 .97-.78 1.75-1.75 1.75H4.75A1.75 1.75 0 0 1 3 17.25V6.75Z"/></svg><span class="file-text"><span class="file-name">corrdiff-nim-ingress.yaml</span><span class="file-desc">Kubernetes Ingress confirmed working on this cluster. Replace laurahu with your username.</span></span><span class="file-cta">View &amp; download on GitHub&nbsp;&rarr;</span></a></div></section></article><nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul><li class="toc-l2"><a href="#prerequisites">Prerequisites</a></li><li class="toc-l2"><a href="#why-this-is-needed">Why this is needed</a></li><li class="toc-l2"><a href="#step-1-copy-and-edit-the-ingress-manifest">Step 1 — Copy and edit the Ingress manifest</a></li><li class="toc-l2"><a href="#step-2-apply-it">Step 2 — Apply it</a></li><li class="toc-l2"><a href="#step-3-verify-its-actually-reachable">Step 3 — Verify it&#x27;s actually reachable</a></li><li class="toc-l2"><a href="#step-4-run-a-real-end-to-end-test">Step 4 — Run a real end-to-end test</a></li><li class="toc-l2"><a href="#step-5-point-people-to-it">Step 5 — Point people to it</a></li><li class="toc-l2"><a href="#tearing-it-down">Tearing it down</a></li><li class="toc-l2"><a href="#troubleshooting">Troubleshooting</a></li><li class="toc-l2"><a href="#related-files">Related files</a></li></ul></nav></div>
+</main>
+<footer class="footer"><div class="container">
+  <p>Earth-2 CorrDiff NIM User Guide · Source and files on <a href="https://github.com/xlaurahu/CorrDiffSCIL" target="_blank" rel="noopener">GitHub</a></p>
+  <p class="muted">CorrDiff, NIM and Earth2Studio are NVIDIA products. This guide documents deploying and calling CorrDiff NIM 1.0.0.</p>
+</div></footer>
+</body>
+</html>
